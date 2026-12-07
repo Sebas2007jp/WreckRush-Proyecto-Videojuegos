@@ -32,9 +32,111 @@ func _ready() -> void:
 	_test_guardado()
 	_test_seleccion()
 	_test_ambiente()
+	_test_dash_y_puas()
+	_test_guia_y_camara()
 	await _test_coloso()
 	print("\n%d pruebas, %d fallos" % [_total, _fallos])
 	get_tree().quit(1 if _fallos > 0 else 0)
+
+
+func _ctx_guia(distrito: String, meta: Array, extra: Dictionary = {}) -> Dictionary:
+	var ctx := {
+		"distrito": distrito, "meta": meta, "zona_trabajo": "scrap_yard", "coloso_zona": "scrap_yard",
+		"abiertas": {"scrap_yard": true, "downtown": false, "industrial": false},
+		"puede_pagar_zona": {"scrap_yard": true, "downtown": false, "industrial": false},
+		"alcanza_mejora": false, "rotos": 0, "umbral": 20, "puede_retar": false,
+	}
+	ctx.merge(extra, true)
+	return ctx
+
+
+func _test_guia_y_camara() -> void:
+	print("Guia y camara")
+	var d := Guia.decidir(_ctx_guia("plaza", ["damage", 1]))
+	_verificar(d["accion"] == "portal" and d["zona"] == "scrap_yard", "plaza, sin chatarra: ir al portal de la isla 1 a romper")
+	d = Guia.decidir(_ctx_guia("scrap_yard", ["damage", 1]))
+	_verificar(d["accion"] == "romper", "en la isla 1: romper objetos")
+	d = Guia.decidir(_ctx_guia("scrap_yard", ["damage", 1], {"alcanza_mejora": true}))
+	_verificar(d["accion"] == "retorno", "con chatarra suficiente, desde la isla: volver a la plaza")
+	d = Guia.decidir(_ctx_guia("plaza", ["damage", 1], {"alcanza_mejora": true}))
+	_verificar(d["accion"] == "mejoras", "en la plaza con chatarra: ir a la estacion de mejoras")
+	d = Guia.decidir(_ctx_guia("plaza", ["zona", "downtown"], {"puede_pagar_zona": {"scrap_yard": true, "downtown": true, "industrial": false}}))
+	_verificar(d["accion"] == "desbloquear" and d["zona"] == "downtown", "alcanza para la isla 2: pisar su portal en la plaza")
+	d = Guia.decidir(_ctx_guia("scrap_yard", ["coloso", 1], {"rotos": 5}))
+	_verificar(d["accion"] == "romper" and d["texto"].contains("5/20"), "coloso dormido: muestra el avance de objetos rotos")
+	d = Guia.decidir(_ctx_guia("scrap_yard", ["coloso", 1], {"rotos": 20, "puede_retar": true}))
+	_verificar(d["accion"] == "coloso", "listo para retar: ir a la consola del coloso")
+	d = Guia.decidir(_ctx_guia("plaza", ["coloso", 2], {"coloso_zona": "downtown", "rotos": 20, "puede_retar": true, "abiertas": {"scrap_yard": true, "downtown": true, "industrial": false}}))
+	_verificar(d["accion"] == "portal" and d["zona"] == "downtown", "coloso 2 desde la plaza: ir a la isla 2")
+	d = Guia.decidir(_ctx_guia("scrap_yard", ["coloso", 2], {"coloso_zona": "downtown", "rotos": 20, "puede_retar": true, "abiertas": {"scrap_yard": true, "downtown": true, "industrial": false}}))
+	_verificar(d["accion"] == "retorno" and d["texto"].contains("ISLA 2"), "coloso 2 desde la isla 1: volver a la plaza y luego a la isla 2")
+	d = Guia.decidir(_ctx_guia("industrial", [], {"coloso_zona": "industrial"}))
+	_verificar(d["accion"] == "maestria", "todo completo: maestria")
+	_verificar(Guia.icono_de("coloso") == "coloso" and Guia.icono_de("romper") == "chatarra", "cada accion tiene su icono")
+	for nombre in ["chatarra", "martillo", "dash", "coloso", "objetivo", "portal"]:
+		_verificar(Iconos.textura(nombre) != null, "icono %s se carga" % nombre)
+	_verificar(GameState.ajustes.has("camera_follow"), "ajuste camera_follow existe")
+	var cam := CameraController.new()
+	var jug := CharacterBody3D.new()
+	add_child(jug)
+	cam.objetivo = jug
+	cam._adelanto = Vector3(3, 0, 0)
+	_verificar(cam.posicion_meta().x > 2.9, "la camara se adelanta hacia donde camina")
+	jug.free()
+	cam.free()
+
+
+func _test_dash_y_puas() -> void:
+	print("Dash y puas")
+	var dash: Dictionary = GameConfig.DASH
+	_verificar(float(dash["invulnerable"]) >= float(dash["duracion"]), "la invulnerabilidad cubre todo el dash")
+	_verificar(float(dash["enfriamiento"]) > float(dash["duracion"]), "el enfriamiento es mayor que el dash")
+	_verificar(_cerca(Player.velocidad_para(false), 22.0) and _cerca(Player.velocidad_para(true), 35.2), "caminar 22 y correr 35.2")
+	_verificar(float(dash["velocidad"]) > Player.velocidad_para(true), "el dash es mas rapido que correr")
+	var disco := BossSpikes.posiciones(14.0, 0.0, BossSpikes.cantidad_para(14.0, 0.0))
+	var en_disco := true
+	for punto in disco:
+		en_disco = en_disco and punto.length() <= 14.0 + 0.001
+	_verificar(disco.size() == 12 and en_disco, "disco: 12 puas, todas dentro del radio 14")
+	var anillo := BossSpikes.posiciones(34.0, 11.0, BossSpikes.cantidad_para(34.0, 11.0))
+	var en_anillo := true
+	for punto in anillo:
+		en_anillo = en_anillo and punto.length() >= 11.0 - 0.001 and punto.length() <= 34.0 + 0.001
+	_verificar(anillo.size() == 65 and en_anillo, "anillo: 65 puas, todas entre los radios 11 y 34")
+	_verificar(BossSpikes.cantidad_para(1000.0, 0.0) == int(GameConfig.PUAS["maximo"]), "la cantidad de puas tiene tope")
+	_verificar(BossSpikes.factor_altura(-0.5) == 0.0, "puas escondidas antes de su turno")
+	_verificar(_cerca(BossSpikes.factor_altura(float(GameConfig.PUAS["subida"]) * 0.5), 0.5), "a mitad de subida: altura 0.5")
+	_verificar(BossSpikes.factor_altura(float(GameConfig.PUAS["subida"]) + 0.1) == 1.0, "puas arriba durante la permanencia")
+	var total := float(GameConfig.PUAS["subida"]) + float(GameConfig.PUAS["permanencia"]) + float(GameConfig.PUAS["bajada"])
+	_verificar(BossSpikes.factor_altura(total + 0.1) == 0.0, "puas retraidas al terminar")
+	var jugador := Player.new()
+	add_child(jugador)
+	jugador.set_physics_process(false)
+	_verificar(jugador.puede_dash(), "jugador nuevo puede hacer dash")
+	_verificar(jugador.iniciar_dash(Vector3(1, 0, 0)), "iniciar_dash funciona")
+	_verificar(jugador.esta_invulnerable(), "durante el dash es invulnerable")
+	jugador.tomar_dano(25.0)
+	_verificar(jugador.salud == GameConfig.VIDA_JUGADOR, "invulnerable: el golpe no quita vida")
+	_verificar(not jugador.iniciar_dash(Vector3(1, 0, 0)), "no se puede encadenar otro dash enseguida")
+	jugador._avanzar_dash(0.25)
+	_verificar(not jugador.puede_dash(), "tras el dash sigue el enfriamiento")
+	jugador._actualizar_temporizadores(0.4)
+	jugador.tomar_dano(25.0)
+	_verificar(jugador.salud == GameConfig.VIDA_JUGADOR - 25.0, "pasada la invulnerabilidad, el golpe vuelve a doler")
+	jugador._actualizar_temporizadores(1.0)
+	_verificar(jugador.puede_dash(), "tras el enfriamiento se puede repetir")
+	jugador.free()
+	var coloso := Coloso.crear(1)
+	add_child(coloso)
+	coloso.iniciar_pelea()
+	var aviso := BossWarning.mostrar(coloso, Vector3(0, 0, 30), 14.0, 0.5)
+	coloso._resolver_impacto(aviso)
+	var hay_puas := false
+	for hijo in coloso.get_children():
+		if hijo is BossSpikes:
+			hay_puas = true
+	_verificar(hay_puas, "al caer el golpe del coloso salen puas del suelo")
+	coloso.free()
 
 
 func _test_formulas() -> void:
@@ -71,7 +173,7 @@ func _test_formulas() -> void:
 	var g := Formulas.gravedad_salto(altura, 0.9)
 	_verificar(_cerca(2.0 * v / g, 0.9) and _cerca(v * v / (2.0 * g), altura), "salto: 1 m de alto y 0.9 s en el aire")
 	_verificar(_cerca(Player.VELOCIDAD_SALTO, v, 0.05) and _cerca(Player.GRAVEDAD, g, 0.05), "el jugador usa esos valores de salto")
-	_verificar(_cerca(Formulas.studs_a_metros(Player.VELOCIDAD), 4.5, 0.05), "caminar = 4.5 m/s")
+	_verificar(Player.VELOCIDAD > 16.0, "caminar es mas rapido que los 16 del taller original (ahora 22)")
 	_verificar(_cerca(Formulas.studs_a_metros(GameState_alcance()), 3.0, 0.1), "alcance del golpe = 3 m")
 	_verificar(_cerca(Formulas.studs_a_metros(195.0), 55.0, 0.5), "spawn a Scrap Yard = 55 m")
 	_verificar(Formulas.abreviar(1500) == "1.5K" and Formulas.abreviar(6000) == "6K" and Formulas.abreviar(999) == "999", "abreviar")
@@ -124,26 +226,26 @@ func _test_economia() -> void:
 	_verificar(gs.desbloquear_zona("downtown") and gs.zona_abierta("downtown") and gs.scrap == 0, "Downtown se paga con 1,500 y queda abierta")
 	_verificar(gs.rotos_en("scrap_yard") == 2, "se cuentan los objetos rotos por isla")
 	gs.mejoras["damage"] = 12
-	_verificar(gs.estado_mejora("damage")["razon"] == "MAXED" and gs.puede_retar_coloso(), "DAMAGE 12 = 40: tope y permite retar")
+	_verificar(gs.estado_mejora("damage")["razon"] == "AL MÁXIMO" and gs.puede_retar_coloso(), "DAMAGE 12 = 40: tope y permite retar")
 	gs.free()
 
 
 func _test_progreso() -> void:
 	print("Progreso y metas")
 	var gs := _nuevo_estado()
-	_verificar(gs.siguiente_meta()["texto"] == "DAMAGE 1" and gs.siguiente_meta()["meta"] == 38, "primera meta: DAMAGE 1 = 38")
+	_verificar(gs.siguiente_meta()["texto"] == "DAÑO 1" and gs.siguiente_meta()["meta"] == 38, "primera meta: DAMAGE 1 = 38")
 	for n in 8:
 		gs.mejoras["damage"] = n + 1
-	_verificar(gs.siguiente_meta()["texto"] == "ISLAND 2" and gs.siguiente_meta()["meta"] == 1500, "con daño 8 la meta es la puerta de 1,500")
+	_verificar(gs.siguiente_meta()["texto"] == "ISLA 2" and gs.siguiente_meta()["meta"] == 1500, "con daño 8 la meta es la puerta de 1,500")
 	gs.zonas.append("downtown")
 	gs.mejoras["damage"] = 10
 	gs.mejoras["attack_speed"] = 3
-	_verificar(gs.siguiente_meta()["texto"] == "ISLAND 3" and gs.siguiente_meta()["meta"] == 6000, "luego la puerta de 6,000")
+	_verificar(gs.siguiente_meta()["texto"] == "ISLA 3" and gs.siguiente_meta()["meta"] == 6000, "luego la puerta de 6,000")
 	gs.zonas.append("industrial")
 	gs.mejoras["damage"] = 12
-	_verificar(gs.siguiente_meta()["texto"] == "WAKE COLOSSUS 1", "con daño 40 toca despertar al coloso 1")
+	_verificar(gs.siguiente_meta()["texto"] == "DESPIERTA AL COLOSO 1", "con daño 40 toca despertar al coloso 1")
 	gs.rotos_por_zona["scrap_yard"] = 29
-	_verificar(gs.siguiente_meta()["texto"] == "COLOSSUS 1" and gs.siguiente_meta()["listo"], "con 29 objetos rotos el coloso 1 esta listo")
+	_verificar(gs.siguiente_meta()["texto"] == "COLOSO 1" and gs.siguiente_meta()["listo"], "con 29 objetos rotos el coloso 1 esta listo")
 	var r1: Dictionary = gs.registrar_victoria_coloso(1, 62.0, false, false)
 	_verificar(r1["scrap"] == 1500 and gs.scrap == 1500 and gs.coloso_vencido_p(1), "coloso 1: premio 1,500 Scrap")
 	var r1b: Dictionary = gs.registrar_victoria_coloso(1, 45.0, true, true)
@@ -221,14 +323,14 @@ func _test_coloso() -> void:
 	await get_tree().process_frame
 	_verificar(c.placas.size() == 4 and c.placas[0].vida_max == 1200.0 and c.nucleo.vida_max == 900.0, "coloso 3: placas de 1,200 y nucleo de 900")
 	_verificar(c.estado == Coloso.Estado.INACTIVO and not c.esta_encendido(), "empieza dormido")
-	_verificar(c._texto_consola().begins_with("Colossus asleep"), "consola apagada hasta romper 24 objetos")
+	_verificar(c._texto_consola().begins_with("Coloso dormido"), "consola apagada hasta romper 24 objetos")
 	c._intentar_retar()
 	_verificar(c.estado == Coloso.Estado.INACTIVO, "dormido no se puede retar")
 	gs.rotos_por_zona["industrial"] = 12
 	c.refrescar_aspecto()
 	_verificar(c._material_ojos.albedo_color == GameColors.ROJO, "con 12 objetos rotos los ojos se ponen rojos")
 	gs.rotos_por_zona["industrial"] = 24
-	_verificar(c.esta_encendido() and c._texto_consola() == "DAMAGE 40 REQUIRED", "con 24 objetos se enciende, pero pide daño 40")
+	_verificar(c.esta_encendido() and c._texto_consola() == "SE REQUIERE DAÑO 40", "con 24 objetos se enciende, pero pide daño 40")
 	c._intentar_retar()
 	_verificar(c.estado == Coloso.Estado.INACTIVO, "con daño menor a 40 la consola no deja retar")
 	gs.mejoras["damage"] = 12
@@ -257,10 +359,10 @@ func _test_coloso() -> void:
 	_verificar(c.estado == Coloso.Estado.DERROTADO and gs.coloso_vencido_p(3), "nucleo roto: victoria registrada")
 	_verificar(c._material_ojos.albedo_color == Coloso.COLOR_OJO_VERDE, "al vencerlo los ojos pasan a verde")
 	c.reiniciar()
-	_verificar(c._texto_consola().begins_with("DAMAGE") == false and c._texto_consola().find("defeated") >= 0, "vencido y sin los otros 2: no se puede repetir")
+	_verificar(c._texto_consola().begins_with("SE REQUIERE") == false and c._texto_consola().find("derrotado") >= 0, "vencido y sin los otros 2: no se puede repetir")
 	gs.colosos[1]["vencido"] = true
 	gs.colosos[2]["vencido"] = true
-	_verificar(c._texto_consola().begins_with("Mastery"), "con los 3 vencidos se habilita la maestria")
+	_verificar(c._texto_consola().begins_with("Maestría"), "con los 3 vencidos se habilita la maestria")
 	c.iniciar_pelea(true)
 	c.actualizar(GameConfig.COLOSO["duracion_intro"] + 0.1)
 	c.actualizar(GameConfig.COLOSO["inactividad_reinicio"] + 0.1)
