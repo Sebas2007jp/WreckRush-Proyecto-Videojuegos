@@ -67,8 +67,8 @@ func _process(_delta: float) -> void:
 
 func _texto_meta(meta: Dictionary) -> String:
 	if meta["listo"]:
-		return "READY: %s" % meta["texto"]
-	return "NEXT: %s  %s/%s" % [meta["texto"], Formulas.abreviar(meta["actual"]), Formulas.abreviar(meta["meta"])]
+		return "LISTO: %s" % meta["texto"]
+	return "SIGUIENTE: %s  %s/%s" % [meta["texto"], Formulas.abreviar(meta["actual"]), Formulas.abreviar(meta["meta"])]
 
 
 func _construir_perfil() -> void:
@@ -90,11 +90,11 @@ func _construir_menu() -> void:
 	col.position = Vector2(16, 98)
 	col.add_theme_constant_override("separation", 8)
 	add_child(col)
-	_boton_mejoras = _boton_menu(col, "UPGRADES [U]", GameColors.AMARILLO.darkened(0.25), "upgrades")
+	_boton_mejoras = _boton_menu(col, "MEJORAS [U]", GameColors.AMARILLO.darkened(0.25), "upgrades")
 	_punto_mejoras = UIKit.punto_rojo()
 	_punto_mejoras.position = Vector2(-6, -6)
 	_boton_mejoras.add_child(_punto_mejoras)
-	_boton_menu(col, "SETTINGS [TAB]", GameColors.CIAN.darkened(0.45), "settings")
+	_boton_menu(col, "AJUSTES [TAB]", GameColors.CIAN.darkened(0.45), "settings")
 
 
 func _boton_menu(padre: Control, texto: String, color: Color, panel: String) -> Button:
@@ -119,7 +119,7 @@ func _construir_centro() -> void:
 	recursos.alignment = BoxContainer.ALIGNMENT_CENTER
 	recursos.add_theme_constant_override("separation", 12)
 	recursos.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_scrap = _pildora(recursos, "SCRAP 0", GameColors.AMARILLO)
+	_scrap = _pildora(recursos, "CHATARRA 0", GameColors.AMARILLO, "chatarra")
 	raiz.add_child(recursos)
 	var meta := PanelContainer.new()
 	meta.add_theme_stylebox_override("panel", UIKit.estilo(Color(0.17, 0.18, 0.21, 0.85), GameColors.AMARILLO.darkened(0.3), 10, 2, 6))
@@ -136,7 +136,7 @@ func _construir_centro() -> void:
 	_contenedor_jefe.add_theme_stylebox_override("panel", UIKit.estilo(Color(0.2, 0.08, 0.08, 0.9), GameColors.ROJO, 10, 3, 8))
 	_contenedor_jefe.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var jefecol := VBoxContainer.new()
-	_jefe_nombre = UIKit.etiqueta("COLOSSUS", 20, GameColors.ROJO, HORIZONTAL_ALIGNMENT_CENTER)
+	_jefe_nombre = UIKit.etiqueta("COLOSO", 20, GameColors.ROJO, HORIZONTAL_ALIGNMENT_CENTER)
 	jefecol.add_child(_jefe_nombre)
 	_jefe_barra = UIKit.barra(GameColors.ROJO, Vector2(0, 18))
 	jefecol.add_child(_jefe_barra)
@@ -150,12 +150,19 @@ func _construir_centro() -> void:
 	raiz.add_child(_toasts)
 
 
-func _pildora(padre: Control, texto: String, color: Color) -> Label:
+func _pildora(padre: Control, texto: String, color: Color, icono: String = "") -> Label:
 	var caja := PanelContainer.new()
 	caja.add_theme_stylebox_override("panel", UIKit.estilo(Color(0.12, 0.13, 0.16, 0.9), color, 18, 3, 8))
 	caja.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var e := UIKit.etiqueta(texto, 24, color)
-	caja.add_child(e)
+	if icono != "":
+		var fila := HBoxContainer.new()
+		fila.add_theme_constant_override("separation", 8)
+		fila.add_child(Iconos.rect(icono, 30))
+		fila.add_child(e)
+		caja.add_child(fila)
+	else:
+		caja.add_child(e)
 	padre.add_child(caja)
 	return e
 
@@ -175,6 +182,10 @@ func _construir_inferior() -> void:
 	var b := UIKit.boton("", Color("#2B2F36"), Vector2(150, 62), 14)
 	b.disabled = false
 	barra.add_child(b)
+	b.icon = Iconos.textura("martillo")
+	b.expand_icon = true
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.add_theme_constant_override("icon_max_width", 40)
 	_casillas.append(b)
 	_aviso = PanelContainer.new()
 	_aviso.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -194,7 +205,7 @@ func _construir_inferior() -> void:
 	avisocol.add_child(_aviso_barra)
 	_aviso.add_child(avisocol)
 	add_child(_aviso)
-	var wreck := UIKit.boton("WRECK", GameColors.NARANJA, Vector2(170, 110), 30)
+	var wreck := UIKit.boton("ROMPER", GameColors.NARANJA, Vector2(170, 110), 30)
 	wreck.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	wreck.anchor_left = 1.0
 	wreck.anchor_top = 1.0
@@ -247,7 +258,7 @@ func _construir_tutorial() -> void:
 	_tutorial_texto.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tutorial_texto.custom_minimum_size = Vector2(290, 0)
 	col.add_child(_tutorial_texto)
-	var saltar := UIKit.boton("SKIP", Color("#4A505C"), Vector2(90, 32), 14)
+	var saltar := UIKit.boton("OMITIR", Color("#4A505C"), Vector2(90, 32), 14)
 	saltar.pressed.connect(GameState.saltar_tutorial)
 	col.add_child(saltar)
 	_tutorial.add_child(col)
@@ -283,7 +294,7 @@ func _construir_superposiciones() -> void:
 	col.add_child(_victoria_titulo)
 	_victoria_texto = UIKit.etiqueta("", 22, GameColors.BLANCO, HORIZONTAL_ALIGNMENT_CENTER)
 	col.add_child(_victoria_texto)
-	var seguir := UIKit.boton("CONTINUE", GameColors.NARANJA, Vector2(240, 52), 22)
+	var seguir := UIKit.boton("CONTINUAR", GameColors.NARANJA, Vector2(240, 52), 22)
 	seguir.pressed.connect(func() -> void:
 		_victoria.visible = false
 		GameState.cerrar_panel())
@@ -312,7 +323,7 @@ func abrir_panel(nombre: String) -> void:
 			otro.cerrar()
 	paneles[nombre].abrir()
 	if nombre == "upgrades" and GameState.tutorial_paso == 3:
-		GameState.toast.emit("BUY DAMAGE", "good")
+		GameState.toast.emit("COMPRA DAÑO", "good")
 
 
 func _unhandled_input(evento: InputEvent) -> void:
@@ -359,9 +370,9 @@ func _refrescar_todo() -> void:
 
 
 func _refrescar_recursos() -> void:
-	_scrap.text = "SCRAP %s" % Formulas.abreviar(GameState.scrap)
-	_dano.text = "DAMAGE %s" % Formulas.abreviar(GameState.dano_base_golpe())
-	_ritmo.text = "HIT EVERY %.2fs" % GameState.cooldown_ataque()
+	_scrap.text = "CHATARRA %s" % Formulas.abreviar(GameState.scrap)
+	_dano.text = "DAÑO %s" % Formulas.abreviar(GameState.dano_base_golpe())
+	_ritmo.text = "GOLPE CADA %.2f s" % GameState.cooldown_ataque()
 
 
 func _refrescar_casillas() -> void:
@@ -391,14 +402,14 @@ func _refrescar_tutorial() -> void:
 		return
 	var paso := mini(GameState.tutorial_paso, GameConfig.TUTORIAL.size() - 1)
 	var datos: Dictionary = GameConfig.TUTORIAL[paso]
-	_tutorial_paso.text = "STEP %d / %d" % [paso + 1, GameConfig.TUTORIAL.size()]
+	_tutorial_paso.text = "PASO %d / %d" % [paso + 1, GameConfig.TUTORIAL.size()]
 	_tutorial_titulo.text = datos["titulo"]
 	_tutorial_texto.text = datos["texto"]
 
 
 func mostrar_muerte(restante: float) -> void:
 	_muerte.visible = true
-	_muerte_texto.text = "YOU WERE CRUSHED\nRESPAWN IN %d" % int(ceil(restante))
+	_muerte_texto.text = "TE APLASTARON\nREAPARECES EN %d" % int(ceil(restante))
 
 
 func ocultar_muerte() -> void:
@@ -407,25 +418,25 @@ func ocultar_muerte() -> void:
 
 func _mostrar_coloso_vencido(r: Dictionary) -> void:
 	await get_tree().create_timer(1.2).timeout
-	_victoria_titulo.text = "%s DEFEATED" % r["nombre"]
-	var lineas := "FIGHT TIME %s" % Formulas.formato_tiempo(r["tiempo"])
+	_victoria_titulo.text = "%s DERROTADO" % r["nombre"]
+	var lineas := "TIEMPO DE PELEA %s" % Formulas.formato_tiempo(r["tiempo"])
 	if int(r["scrap"]) > 0:
-		lineas = "+%s SCRAP\n" % Formulas.abreviar(r["scrap"]) + lineas
-	lineas += "\nIts eyes turn green."
+		lineas = "+%s CHATARRA\n" % Formulas.abreviar(r["scrap"]) + lineas
+	lineas += "\nSus ojos se vuelven verdes."
 	_mostrar_tarjeta(lineas)
 
 
 func _mostrar_maestria(r: Dictionary) -> void:
 	await get_tree().create_timer(1.2).timeout
-	_victoria_titulo.text = "MASTERY · %s" % r["nombre"]
-	var lineas := "FIGHT TIME %s\n%s\nSTARS %d / %d" % [Formulas.formato_tiempo(r["tiempo"]), "NO DAMAGE TAKEN" if r["sin_dano"] else "DAMAGE TAKEN", int(r["estrellas"]), int(GameConfig.COLOSO["estrellas_maximas"])]
+	_victoria_titulo.text = "MAESTRÍA · %s" % r["nombre"]
+	var lineas := "TIEMPO DE PELEA %s\n%s\nESTRELLAS %d / %d" % [Formulas.formato_tiempo(r["tiempo"]), "SIN RECIBIR DAÑO" if r["sin_dano"] else "RECIBISTE DAÑO", int(r["estrellas"]), int(GameConfig.COLOSO["estrellas_maximas"])]
 	_mostrar_tarjeta(lineas)
 
 
 func _mostrar_final(r: Dictionary) -> void:
 	await get_tree().create_timer(2.5).timeout
-	_victoria_titulo.text = "ALL COLOSSI DEFEATED"
-	_mostrar_tarjeta("TOTAL TIME %s\nOBJECTS WRECKED %d\n\nReturn to any console for MASTERY mode:\nbeat the colossus fast or without damage." % [Formulas.formato_tiempo(r["tiempo_total"]), int(r["objetos_rotos"])])
+	_victoria_titulo.text = "¡TODOS LOS COLOSOS DERROTADOS!"
+	_mostrar_tarjeta("TIEMPO TOTAL %s\nOBJETOS ROTOS %d\n\nVuelve a cualquier consola para el modo MAESTRÍA:\nvence al coloso rápido o sin recibir daño." % [Formulas.formato_tiempo(r["tiempo_total"]), int(r["objetos_rotos"])])
 
 
 func _mostrar_tarjeta(texto: String) -> void:

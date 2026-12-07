@@ -6,11 +6,11 @@ var _boton_reinicio: Button
 
 
 func _init() -> void:
-	super._init("SETTINGS", GameColors.CIAN, 560.0)
+	super._init("AJUSTES", GameColors.CIAN, 560.0)
 
 
 func construir() -> void:
-	var opciones := [["camera_shake", "CAMERA SHAKE"], ["damage_numbers", "DAMAGE NUMBERS"], ["sfx", "SOUND EFFECTS"]]
+	var opciones := [["camera_shake", "VIBRACIÓN DE CÁMARA"], ["camera_follow", "CÁMARA SIGUE MI RUTA"], ["damage_numbers", "NÚMEROS DE DAÑO"], ["sfx", "EFECTOS DE SONIDO"]]
 	for o in opciones:
 		var fila := HBoxContainer.new()
 		var nombre := UIKit.etiqueta(o[1], 20)
@@ -24,26 +24,26 @@ func construir() -> void:
 		fila.add_child(boton)
 		contenido.add_child(fila)
 	contenido.add_child(UIKit.separador(10))
-	contenido.add_child(UIKit.etiqueta("MOVE WASD · JUMP SPACE · WRECK LEFT CLICK / F · INTERACT E · LOOK RIGHT MOUSE DRAG", 14, Color("#8A909C")))
-	_boton_reinicio = UIKit.boton("RESET PROGRESS", GameColors.ROJO, Vector2(260, 44), 18)
+	contenido.add_child(UIKit.etiqueta("MOVER WASD · SALTAR ESPACIO · CORRER SHIFT · DASH BLOQ MAYÚS · ROMPER CLIC IZQ. / F · INTERACTUAR E · CÁMARA ARRASTRAR CLIC DER.", 14, Color("#8A909C")))
+	_boton_reinicio = UIKit.boton("REINICIAR PROGRESO", GameColors.ROJO, Vector2(260, 44), 18)
 	_boton_reinicio.pressed.connect(_reiniciar)
 	contenido.add_child(_boton_reinicio)
-	contenido.add_child(UIKit.etiqueta("WRECKRUSH v%s  %s  (Godot port)" % [GameConfig.VERSION, GameConfig.NOMBRE_VERSION], 15, Color("#8A909C")))
+	contenido.add_child(UIKit.etiqueta("WRECKRUSH v%s  %s  (port a Godot)" % [GameConfig.VERSION, GameConfig.NOMBRE_VERSION], 15, Color("#8A909C")))
 
 
 func refrescar() -> void:
 	_confirmar_reinicio = false
-	_boton_reinicio.text = "RESET PROGRESS"
+	_boton_reinicio.text = "REINICIAR PROGRESO"
 	for fila in contenido.get_children():
 		for hijo in fila.get_children():
 			if hijo is Button and hijo.has_meta("clave"):
-				hijo.text = "ON" if GameState.ajustes[hijo.get_meta("clave")] else "OFF"
+				hijo.text = "SÍ" if GameState.ajustes[hijo.get_meta("clave")] else "NO"
 
 
 func _reiniciar() -> void:
 	if not _confirmar_reinicio:
 		_confirmar_reinicio = true
-		_boton_reinicio.text = "SURE? CLICK AGAIN"
+		_boton_reinicio.text = "¿SEGURO? HAZ CLIC OTRA VEZ"
 		return
 	GameState.borrar_guardado()
 	GameState.reiniciar()
