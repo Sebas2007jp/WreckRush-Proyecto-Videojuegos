@@ -10,7 +10,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 	match evento.physical_keycode:
 		KEY_F1:
 			GameState.agregar_scrap(10000)
-			GameState.toast.emit("DEV: +10K SCRAP", "good")
+			GameState.toast.emit("DEV: +10K CHATARRA", "good")
 		KEY_F2:
 			for id in GameConfig.ORDEN_MEJORAS:
 				GameState.mejoras[id] = int(GameConfig.MEJORAS[id]["max"])

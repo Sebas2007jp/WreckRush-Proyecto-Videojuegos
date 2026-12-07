@@ -32,6 +32,11 @@ func _ready() -> void:
 	tutorial.name = "Tutorial"
 	tutorial.jugador = jugador
 	add_child(tutorial)
+	var guia := Guia.new()
+	guia.name = "Guia"
+	guia.jugador = jugador
+	guia.ciudad = ciudad
+	add_child(guia)
 	hud = Hud.new()
 	hud.name = "Hud"
 	hud.jugador = jugador
