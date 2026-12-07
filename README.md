@@ -33,8 +33,10 @@ godot --path .
 | Acción | Tecla |
 |---|---|
 | Moverse | WASD / flechas |
-| Atacar (mantener) | Clic izquierdo o F, o botón WRECK |
+| Atacar (mantener) | Clic izquierdo o F, o botón ROMPER |
 | Saltar (esquivar al jefe) | Espacio |
+| Correr (mantener) | Shift |
+| Dash (esquiva con invulnerabilidad breve) | Bloq Mayús |
 | Interactuar (mantener en consolas) | E |
 | Girar cámara | Arrastrar con clic derecho |
 | Mejoras / Ajustes | U / Tab |
