@@ -6,7 +6,7 @@ signal terminado
 
 const SHADER := preload("res://shaders/warning.gdshader")
 const ALTURA := 0.18
-const TEXTO := "JUMP / LEAVE ORANGE"
+const TEXTO := "SALTA / DASH / SAL DE LO NARANJA"
 
 var radio: float = 10.0
 var radio_interior: float = 0.0

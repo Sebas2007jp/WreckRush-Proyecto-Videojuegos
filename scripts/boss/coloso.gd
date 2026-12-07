@@ -46,7 +46,7 @@ func _ready() -> void:
 	datos = GameConfig.COLOSOS[numero - 1]
 	add_to_group("colosos")
 	_construir()
-	consola = Interactable.crear(self, Vector3(0, 0, 44), "Colossus", 10.0, float(GameConfig.COLOSO["mantener_consola"]))
+	consola = Interactable.crear(self, Vector3(0, 0, 44), "Coloso", 10.0, float(GameConfig.COLOSO["mantener_consola"]))
 	consola.texto_dinamico = _texto_consola
 	consola.activado.connect(_intentar_retar)
 	Formas.caja_solida(self, Vector3(3.0, 3.0, 2.0), Vector3(0, 1.5, 44), GameColors.GRIS_OSCURO)
@@ -142,29 +142,29 @@ func mira_al_jugador() -> bool:
 func _texto_consola() -> String:
 	var faltan: int = int(datos["giro_cabeza"]) - GameState.rotos_en(datos["zona"])
 	if not esta_encendido():
-		return "Colossus asleep · break %d more objects" % faltan
+		return "Coloso dormido · rompe %d objetos más" % faltan
 	if GameState.coloso_vencido_p(numero) and not GameState.todos_vencidos():
-		return "%s defeated" % datos["nombre"]
+		return "%s derrotado" % datos["nombre"]
 	if not GameState.puede_retar_coloso():
-		return "DAMAGE 40 REQUIRED"
+		return "SE REQUIERE DAÑO 40"
 	if GameState.coloso_vencido_p(numero):
-		return "Mastery · %s · stars %d/%d" % [datos["nombre"], GameState.estrellas(numero), int(GameConfig.COLOSO["estrellas_maximas"])]
-	return "Challenge %s" % datos["nombre"]
+		return "Maestría · %s · estrellas %d/%d" % [datos["nombre"], GameState.estrellas(numero), int(GameConfig.COLOSO["estrellas_maximas"])]
+	return "Retar a %s" % datos["nombre"]
 
 
 func _intentar_retar() -> void:
 	if estado != Estado.INACTIVO:
 		return
 	if not esta_encendido():
-		GameState.toast.emit("BREAK %d MORE OBJECTS" % (int(datos["giro_cabeza"]) - GameState.rotos_en(datos["zona"])), "bad")
+		GameState.toast.emit("ROMPE %d OBJETOS MÁS" % (int(datos["giro_cabeza"]) - GameState.rotos_en(datos["zona"])), "bad")
 		return
 	if not GameState.puede_retar_coloso():
-		GameState.toast.emit("DAMAGE 40 REQUIRED", "bad")
+		GameState.toast.emit("SE REQUIERE DAÑO 40", "bad")
 		Sfx.reproducir("error")
 		return
 	var vencido := GameState.coloso_vencido_p(numero)
 	if vencido and not GameState.todos_vencidos():
-		GameState.toast.emit("COLOSSUS ALREADY DEFEATED", "bad")
+		GameState.toast.emit("EL COLOSO YA FUE DERROTADO", "bad")
 		return
 	iniciar_pelea(vencido)
 
@@ -186,7 +186,7 @@ func iniciar_pelea(maestria: bool = false) -> bool:
 	_cambiar_estado(Estado.INTRO)
 	Sfx.reproducir("jefe", 0.0, 0.8)
 	Fx.sacudida_camara.emit(0.8)
-	GameState.toast.emit("%s AWAKENS%s" % [datos["nombre"], " · MASTERY" if maestria else ""], "bad")
+	GameState.toast.emit("%s DESPIERTA%s" % [datos["nombre"], " · MAESTRÍA" if maestria else ""], "bad")
 	return true
 
 
@@ -225,7 +225,7 @@ func actualizar(delta: float) -> void:
 				if _temporizador <= 0.0 and not nucleo.roto:
 					_restaurar_armadura()
 			if _inactividad >= float(GameConfig.COLOSO["inactividad_reinicio"]):
-				reiniciar("COLOSSUS RESET: NO ACTIVITY")
+				reiniciar("COLOSO REINICIADO: SIN ACTIVIDAD")
 		Estado.DERROTADO:
 			_temporizador -= delta
 			if _temporizador <= 0.0:
@@ -267,7 +267,7 @@ func _exponer() -> void:
 	_temporizador = float(GameConfig.COLOSO["ventana_expuesta"])
 	nucleo.establecer_vulnerable(true)
 	_cambiar_estado(Estado.EXPUESTO)
-	GameState.toast.emit("CORE EXPOSED! HIT IT!", "good")
+	GameState.toast.emit("¡NÚCLEO EXPUESTO! ¡GOLPÉALO!", "good")
 
 
 func _restaurar_armadura() -> void:
@@ -276,7 +276,7 @@ func _restaurar_armadura() -> void:
 		placa.reiniciar(true)
 		placa.establecer_vulnerable(true)
 	_cambiar_estado(Estado.ARMADURA)
-	GameState.toast.emit("ARMOR RESTORED", "bad")
+	GameState.toast.emit("ARMADURA RESTAURADA", "bad")
 
 
 func _derrotar() -> void:
@@ -350,7 +350,11 @@ func _lanzar_anillo() -> void:
 
 
 func _resolver_impacto(aviso: BossWarning) -> void:
-	if jugador == null or jugador.muerto or not en_pelea():
+	if not en_pelea():
+		return
+	# Al caer el golpe salen púas del suelo en la misma zona del aviso naranja.
+	BossSpikes.emerger(self, aviso.global_position, aviso.radio, aviso.radio_interior, en_pelea)
+	if jugador == null or jugador.muerto:
 		return
 	if aviso.contiene(jugador.global_position) and not jugador.esta_en_el_aire():
 		jugador.tomar_dano(float(GameConfig.COLOSO["dano"]))
@@ -376,15 +380,15 @@ func _cambiar_estado(nuevo: int) -> void:
 func _objetivo_texto() -> String:
 	match estado:
 		Estado.INTRO:
-			return "GET READY... JUMP TO DODGE ORANGE"
+			return "PREPÁRATE... SALTA O HAZ DASH PARA ESQUIVAR"
 		Estado.ARMADURA:
-			return "BREAK THE ARMOR PLATES  %d/%d" % [placas.size() - placas_restantes(), placas.size()]
+			return "ROMPE LAS PLACAS DE ARMADURA  %d/%d" % [placas.size() - placas_restantes(), placas.size()]
 		Estado.EXPUESTO:
-			return "HIT THE CORE!  %ds" % int(ceil(_temporizador))
+			return "¡GOLPEA EL NÚCLEO!  %d s" % int(ceil(_temporizador))
 		Estado.DERROTADO:
-			return "VICTORY!"
+			return "¡VICTORIA!"
 		Estado.ENFRIAMIENTO:
-			return "COLOSSUS REPAIRING  %ds" % int(ceil(_temporizador))
+			return "COLOSO REPARÁNDOSE  %d s" % int(ceil(_temporizador))
 	return ""
 
 
@@ -395,7 +399,7 @@ func _emitir_estado() -> void:
 	_emitio_activo = activo
 	GameState.boss_estado.emit({
 		"activo": activo,
-		"nombre": datos["nombre"] + (" · MASTERY" if modo_maestria else ""),
+		"nombre": datos["nombre"] + (" · MAESTRÍA" if modo_maestria else ""),
 		"proporcion": nucleo.proporcion() if nucleo != null else 1.0,
 		"objetivo": _objetivo_texto(),
 		"estado": estado,
