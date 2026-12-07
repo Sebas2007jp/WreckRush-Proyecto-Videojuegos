@@ -8,6 +8,8 @@ static func registrar() -> void:
 	_teclas("move_left", [KEY_A, KEY_LEFT])
 	_teclas("move_right", [KEY_D, KEY_RIGHT])
 	_teclas("jump", [KEY_SPACE])
+	_teclas("dash", [KEY_CAPSLOCK])
+	_teclas("run", [KEY_SHIFT])
 	_teclas("attack", [KEY_F])
 	_mouse("attack", MOUSE_BUTTON_LEFT)
 	_teclas("interact", [KEY_E])
