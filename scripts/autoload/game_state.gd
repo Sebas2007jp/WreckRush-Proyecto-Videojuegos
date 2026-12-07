@@ -29,7 +29,7 @@ var tiempo_juego: float = 0.0
 var completado: bool = false
 var tutorial_paso: int = 0
 var tutorial_completo: bool = false
-var ajustes: Dictionary = {"camera_shake": true, "damage_numbers": true, "sfx": true}
+var ajustes: Dictionary = {"camera_shake": true, "damage_numbers": true, "sfx": true, "camera_follow": true}
 
 var paneles_abiertos: int = 0
 var boton_wreck: bool = false
@@ -143,10 +143,10 @@ func precio_mejora(id: String) -> int:
 func estado_mejora(id: String) -> Dictionary:
 	var def: Dictionary = GameConfig.MEJORAS[id]
 	if nivel_mejora(id) >= int(def["max"]):
-		return {"ok": false, "razon": "MAXED"}
+		return {"ok": false, "razon": "AL MÁXIMO"}
 	var precio := precio_mejora(id)
 	if scrap < precio:
-		return {"ok": false, "razon": "NOT ENOUGH SCRAP", "precio": precio}
+		return {"ok": false, "razon": "NO TIENES SUFICIENTE CHATARRA", "precio": precio}
 	return {"ok": true, "razon": "", "precio": precio}
 
 
@@ -176,11 +176,11 @@ func desbloquear_zona(id: String) -> bool:
 	if zona_abierta(id):
 		return true
 	if not gastar_scrap(int(GameConfig.ZONAS[id]["costo"])):
-		toast.emit("NOT ENOUGH SCRAP", "bad")
+		toast.emit("NO TIENES SUFICIENTE CHATARRA", "bad")
 		return false
 	zonas.append(id)
 	zona_desbloqueada.emit(id)
-	toast.emit("ISLAND %d · %s UNLOCKED!" % [int(GameConfig.ZONAS[id]["isla"]), GameConfig.ZONAS[id]["nombre"]], "good")
+	toast.emit("¡ISLA %d · %s DESBLOQUEADA!" % [int(GameConfig.ZONAS[id]["isla"]), GameConfig.ZONAS[id]["nombre"]], "good")
 	return true
 
 
@@ -265,6 +265,13 @@ func _meta_cumplida(meta: Array) -> bool:
 	return true
 
 
+func meta_pendiente() -> Array:
+	for meta in plan_de_metas():
+		if not _meta_cumplida(meta):
+			return meta
+	return []
+
+
 func siguiente_meta() -> Dictionary:
 	for meta in plan_de_metas():
 		if _meta_cumplida(meta):
@@ -275,19 +282,19 @@ func siguiente_meta() -> Dictionary:
 				var precio := Formulas.precio_mejora(float(def["base"]), int(meta[1]), int(def["desfase"]))
 				return {"texto": "%s %d" % [def["nombre"], int(meta[1])], "actual": scrap, "meta": precio, "listo": false}
 			"zona":
-				return {"texto": "ISLAND %d" % int(GameConfig.ZONAS[meta[1]]["isla"]), "actual": scrap, "meta": int(GameConfig.ZONAS[meta[1]]["costo"]), "listo": false}
+				return {"texto": "ISLA %d" % int(GameConfig.ZONAS[meta[1]]["isla"]), "actual": scrap, "meta": int(GameConfig.ZONAS[meta[1]]["costo"]), "listo": false}
 			"coloso":
 				var datos: Dictionary = GameConfig.COLOSOS[int(meta[1]) - 1]
 				var rotos := rotos_en(datos["zona"])
 				var umbral: int = datos["giro_cabeza"]
 				if not zona_abierta(datos["zona"]):
-					return {"texto": "ISLAND %d" % int(GameConfig.ZONAS[datos["zona"]]["isla"]), "actual": scrap, "meta": int(GameConfig.ZONAS[datos["zona"]]["costo"]), "listo": false}
+					return {"texto": "ISLA %d" % int(GameConfig.ZONAS[datos["zona"]]["isla"]), "actual": scrap, "meta": int(GameConfig.ZONAS[datos["zona"]]["costo"]), "listo": false}
 				if rotos < umbral:
-					return {"texto": "WAKE COLOSSUS %d" % int(meta[1]), "actual": rotos, "meta": umbral, "listo": false}
+					return {"texto": "DESPIERTA AL COLOSO %d" % int(meta[1]), "actual": rotos, "meta": umbral, "listo": false}
 				if not puede_retar_coloso():
-					return {"texto": "DAMAGE 40", "actual": int(dano_base_golpe()), "meta": 40, "listo": false}
-				return {"texto": "COLOSSUS %d" % int(meta[1]), "actual": 1, "meta": 1, "listo": true}
-	return {"texto": "MASTERY STARS", "actual": 1, "meta": 1, "listo": true}
+					return {"texto": "DAÑO 40", "actual": int(dano_base_golpe()), "meta": 40, "listo": false}
+				return {"texto": "COLOSO %d" % int(meta[1]), "actual": 1, "meta": 1, "listo": true}
+	return {"texto": "ESTRELLAS DE MAESTRÍA", "actual": 1, "meta": 1, "listo": true}
 
 
 func _revisar_hitos() -> void:
@@ -299,12 +306,12 @@ func _revisar_hitos() -> void:
 	var precio: int = meta["meta"]
 	var texto: String = meta["texto"]
 	var cortes: Array = [0.5]
-	if texto == "ISLAND 3":
+	if texto == "ISLA 3":
 		cortes.append(0.75)
 	for corte in cortes:
 		var limite := int(precio * float(corte))
 		if antes < limite and scrap >= limite:
-			toast.emit("NEXT %s: %s / %s" % [texto, Formulas.abreviar(scrap), Formulas.abreviar(precio)], "good")
+			toast.emit("SIGUIENTE %s: %s / %s" % [texto, Formulas.abreviar(scrap), Formulas.abreviar(precio)], "good")
 
 
 func avanzar_tutorial() -> void:
