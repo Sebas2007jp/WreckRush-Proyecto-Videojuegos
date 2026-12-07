@@ -4,7 +4,7 @@ extends Node3D
 
 signal activado
 
-var texto: String = "Interact"
+var texto: String = "Interactuar"
 var radio: float = 9.0
 var mantener: float = 0.0
 var habilitado: bool = true

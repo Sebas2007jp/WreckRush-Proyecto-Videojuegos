@@ -4,10 +4,13 @@ extends CharacterBody3D
 signal murio
 signal salud_cambio(salud: float, maxima: float)
 signal recibio_dano
+signal dash_usado
 
-const ACELERACION := 80.0
-const FRICCION := 64.0
-const VELOCIDAD := 16.0
+# Más rápido que los 16 del taller original (cambio pedido por el equipo).
+const ACELERACION := 110.0
+const FRICCION := 88.0
+const VELOCIDAD := 22.0
+const MULTIPLICADOR_CORRER := 1.6
 const VELOCIDAD_SALTO := 15.87
 const GRAVEDAD := 35.27
 const ALTURA_CAPSULA := 5.0
@@ -28,6 +31,11 @@ var _cabeza_martillo: MeshInstance3D
 var _material_cuerpo: StandardMaterial3D
 var _tween_golpe: Tween
 var _tiempo_punto_seguro: float = 0.0
+var _dash_restante: float = 0.0
+var _dash_enfriamiento: float = 0.0
+var _invulnerable_restante: float = 0.0
+var _dash_direccion: Vector3 = Vector3.ZERO
+var _tween_dash: Tween
 
 
 func _ready() -> void:
@@ -75,16 +83,26 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= GRAVEDAD * delta
 	elif velocity.y < 0.0:
 		velocity.y = 0.0
+	_actualizar_temporizadores(delta)
 	var entrada := Vector2.ZERO
+	var quiere_dash := false
+	var corriendo := false
 	if not GameState.hay_panel_abierto():
 		entrada = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		if Input.is_action_just_pressed("jump") and is_on_floor():
 			velocity.y = VELOCIDAD_SALTO
+		quiere_dash = Input.is_action_just_pressed("dash")
+		corriendo = Input.is_action_pressed("run")
 	var yaw := camara.yaw if camara != null else 0.0
 	var direccion := Basis(Vector3.UP, yaw) * Vector3(entrada.x, 0.0, entrada.y)
+	if quiere_dash:
+		iniciar_dash(direccion)
+	if _dash_restante > 0.0:
+		_avanzar_dash(delta)
+		return
 	var horizontal := Vector2(velocity.x, velocity.z)
 	if entrada.length() > 0.01:
-		var meta := Vector2(direccion.x, direccion.z).normalized() * VELOCIDAD
+		var meta := Vector2(direccion.x, direccion.z).normalized() * velocidad_para(corriendo)
 		horizontal = horizontal.move_toward(meta, ACELERACION * delta)
 		_modelo.rotation.y = lerp_angle(_modelo.rotation.y, atan2(-direccion.x, -direccion.z), clampf(14.0 * delta, 0.0, 1.0))
 	else:
@@ -131,8 +149,71 @@ func esta_en_el_aire() -> bool:
 	return not is_on_floor()
 
 
+## Velocidad objetivo al moverse: caminando o corriendo (Shift).
+static func velocidad_para(corriendo: bool) -> float:
+	return VELOCIDAD * (MULTIPLICADOR_CORRER if corriendo else 1.0)
+
+
+func _actualizar_temporizadores(delta: float) -> void:
+	_dash_enfriamiento = maxf(_dash_enfriamiento - delta, 0.0)
+	_invulnerable_restante = maxf(_invulnerable_restante - delta, 0.0)
+
+
+func puede_dash() -> bool:
+	return not muerto and _dash_restante <= 0.0 and _dash_enfriamiento <= 0.0
+
+
+func dash_carga() -> float:
+	var total: float = GameConfig.DASH["enfriamiento"]
+	return clampf(1.0 - _dash_enfriamiento / maxf(total, 0.01), 0.0, 1.0)
+
+
+func esta_invulnerable() -> bool:
+	return _invulnerable_restante > 0.0
+
+
+## Impulso rápido con Shift. Va hacia donde te mueves; si estás quieto, hacia donde miras.
+func iniciar_dash(direccion: Vector3) -> bool:
+	if not puede_dash():
+		return false
+	var plano := Vector3(direccion.x, 0.0, direccion.z)
+	if plano.length() < 0.01:
+		plano = Vector3(-sin(_modelo.rotation.y), 0.0, -cos(_modelo.rotation.y))
+	_dash_direccion = plano.normalized()
+	_dash_restante = float(GameConfig.DASH["duracion"])
+	_dash_enfriamiento = float(GameConfig.DASH["enfriamiento"])
+	_invulnerable_restante = float(GameConfig.DASH["invulnerable"])
+	_modelo.rotation.y = atan2(-_dash_direccion.x, -_dash_direccion.z)
+	Sfx.reproducir("aviso", -6.0, 1.8)
+	_efecto_dash()
+	dash_usado.emit()
+	return true
+
+
+func _avanzar_dash(delta: float) -> void:
+	_dash_restante -= delta
+	var rapidez := float(GameConfig.DASH["velocidad"])
+	if _dash_restante <= 0.0:
+		rapidez = VELOCIDAD
+	velocity.x = _dash_direccion.x * rapidez
+	velocity.z = _dash_direccion.z * rapidez
+	move_and_slide()
+	_vigilar_caida(delta)
+
+
+func _efecto_dash() -> void:
+	if _tween_dash != null and _tween_dash.is_valid():
+		_tween_dash.kill()
+	_modelo.scale = Vector3(0.85, 0.85, 1.35)
+	_material_cuerpo.albedo_color = GameColors.CIAN
+	_tween_dash = create_tween()
+	_tween_dash.set_parallel(true)
+	_tween_dash.tween_property(_modelo, "scale", Vector3.ONE, float(GameConfig.DASH["duracion"]) * 1.5)
+	_tween_dash.tween_property(_material_cuerpo, "albedo_color", GameColors.NARANJA, float(GameConfig.DASH["invulnerable"]))
+
+
 func tomar_dano(cantidad: float) -> void:
-	if muerto:
+	if muerto or esta_invulnerable():
 		return
 	salud = maxf(salud - cantidad, 0.0)
 	recibio_dano.emit()
@@ -147,6 +228,7 @@ func tomar_dano(cantidad: float) -> void:
 
 func revivir(posicion: Vector3) -> void:
 	muerto = false
+	_dash_restante = 0.0
 	salud = GameConfig.VIDA_JUGADOR
 	salud_cambio.emit(salud, GameConfig.VIDA_JUGADOR)
 	teletransportar(posicion)
